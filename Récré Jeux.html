@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Récré Jeux</title>
+<meta name="claude:search" content="Portail de mini-jeux rétro façon sites de jeux Flash des années 2000. On y joue à Taxi fou, un jeu de serpent et un casse-briques, au clavier ou au doigt, avec un faux écran de chargement et des records.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{color-scheme:light;--bg:#5fb4f0;--box:#fff;--ink:#10305c;--bar:#1e6fd0;--hot:#ffb400;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c1f45;--box:#172d55;--ink:#e4efff;--bar:#12539f}}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px Verdana,Geneva,sans-serif;padding:12px}
+main{max-width:520px;margin:auto;background:var(--box);border:3px solid var(--bar);border-radius:14px;overflow:hidden}
+header,nav{background:linear-gradient(#ffffff55,#fff0 50%),var(--bar);color:#fff;padding:10px;text-align:center}
+h1{margin:0;font:32px "Comic Sans MS","Chalkboard SE",cursive;color:var(--hot);text-shadow:2px 2px 0 #7a2b00}
+nav{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+button{font:bold 14px Verdana,sans-serif;background:linear-gradient(#ffe27a,#ffb400);color:#4a2600;border:2px solid #9a5b00;border-radius:20px;padding:8px 14px;cursor:pointer;touch-action:manipulation}
+button[aria-pressed="true"]{background:#fff}
+button:focus-visible{outline:3px solid #fff}
+section{padding:12px;text-align:center}
+canvas{width:100%;max-width:360px;background:#222;border:4px ridge #999;touch-action:none}
+#pad{display:flex;gap:10px;justify-content:center;margin-top:8px}
+#pad button{min-width:56px;padding:12px}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Récré Jeux</h1>Les meilleurs jeux gratuits de la salle info !</header>
+<nav id="menu"></nav>
+<section>
+<p><b id="info"></b></p>
+<canvas id="c" width="360" height="420" aria-label="Zone de jeu"></canvas>
+<div id="pad"><button data-k="ArrowLeft" aria-label="Gauche">◀</button><button data-k="ArrowUp" aria-label="Haut">▲</button><button data-k="ArrowDown" aria-label="Bas">▼</button><button data-k="ArrowRight" aria-label="Droite">▶</button></div>
+<p id="help"></p>
+</section>
+</main>
+<script>
+const c=document.getElementById('c'),x=c.getContext('2d'),info=document.getElementById('info'),help=document.getElementById('help'),menu=document.getElementById('menu');
+const W=360,H=420;
+let game=0,s,state='load',load=0,score=0,last=0,acc=0;
+const names=['Taxi fou','Serpent','Casse-briques'];
+const helps=['◀ ▶ pour changer de voie. Ça va de plus en plus vite !','Les 4 flèches pour manger les pommes.','◀ ▶ ou glisse le doigt pour bouger la raquette.'];
+const best=i=>{try{return +localStorage.getItem('best'+i)||0}catch(e){return 0}};
+const rect=(a,b,w,h,col)=>{x.fillStyle=col;x.fillRect(a,b,w,h)};
+const text=(t,y,size=22)=>{x.fillStyle='#fff';x.font='bold '+size+'px Verdana';x.textAlign='center';x.fillText(t,W/2,y)};
+names.forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>pick(i);menu.append(b)});
+function pick(i){game=i;state='load';load=0;score=0;reset();help.textContent=helps[i];[...menu.children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j))}
+function reset(){
+ if(game===0)s={lane:1,cars:[],t:0,v:3,road:0};
+ if(game===1)s={body:[[9,10],[8,10],[7,10]],d:[1,0],next:[1,0],food:[14,10]};
+ if(game===2){s={p:145,bx:180,by:340,vx:3,vy:-4,bricks:[]};for(let r=0;r<5;r++)for(let k=0;k<8;k++)s.bricks.push({x:4+k*44,y:40+r*20,c:['#e33','#f90','#fd0','#3c3','#39f'][r]})}
+}
+function over(){state='over';if(score>best(game))try{localStorage.setItem('best'+game,score)}catch(e){}}
+function car(l,y,col){const a=l*120+35;rect(a,y,50,80,col);rect(a+7,y+14,36,18,'#bdf');rect(a+7,y+55,36,12,'#bdf');for(const w of[-6,48]){rect(a+w,y+8,8,18,'#000');rect(a+w,y+54,8,18,'#000')}}
+function step(){
+ if(game===0){
+  s.v+=.004;s.road=(s.road+s.v)%60;s.t+=s.v;
+  if(s.t>190){s.t=0;s.cars.push({l:Math.random()*3|0,y:-90})}
+  s.cars.forEach(o=>o.y+=s.v);
+  if(s.cars.some(o=>o.l===s.lane&&o.y+80>320&&o.y<400))over();
+  const n=s.cars.length;s.cars=s.cars.filter(o=>o.y<H);score+=n-s.cars.length;
+ }
+ if(game===1){
+  s.d=s.next;const h=[s.body[0][0]+s.d[0],s.body[0][1]+s.d[1]];
+  if(h[0]<0||h[1]<0||h[0]>17||h[1]>20||s.body.slice(0,-1).some(p=>p[0]===h[0]&&p[1]===h[1]))return over();
+  s.body.unshift(h);
+  if(h[0]===s.food[0]&&h[1]===s.food[1]){score++;do s.food=[Math.random()*18|0,Math.random()*21|0];while(s.body.some(p=>p[0]===s.food[0]&&p[1]===s.food[1]))}else s.body.pop();
+ }
+ if(game===2){
+  s.bx+=s.vx;s.by+=s.vy;
+  if(s.bx<6)s.vx=Math.abs(s.vx);if(s.bx>W-6)s.vx=-Math.abs(s.vx);if(s.by<6)s.vy=Math.abs(s.vy);
+  if(s.vy>0&&s.by>384&&s.by<398&&s.bx>s.p-6&&s.bx<s.p+76){s.vy=-Math.abs(s.vy)*1.02;s.vx=(s.bx-s.p-35)/8}
+  const i=s.bricks.findIndex(b=>s.bx>b.x-5&&s.bx<b.x+45&&s.by>b.y-5&&s.by<b.y+21);
+  if(i>=0){s.bricks.splice(i,1);s.vy*=-1;score++;if(!s.bricks.length)over()}
+  if(s.by>H)over();
+ }
+}
+function draw(){
+ rect(0,0,W,H,game===0?'#555':'#112');
+ if(state==='load'){text('Chargement… '+(load|0)+' %',190);rect(60,215,240,16,'#444');rect(60,215,2.4*load,16,'#6d3');return}
+ if(game===0){for(let l=1;l<3;l++)for(let y=s.road-60;y<H;y+=60)rect(l*120-3,y,6,30,'#fff');s.cars.forEach(o=>car(o.l,o.y,'#d33'));car(s.lane,320,'#fc0');rect(s.lane*120+47,352,26,12,'#fff')}
+ if(game===1){s.body.forEach((p,i)=>rect(p[0]*20+1,p[1]*20+1,18,18,i?'#4b4':'#8f6'));rect(s.food[0]*20+3,s.food[1]*20+3,14,14,'#f44')}
+ if(game===2){s.bricks.forEach(b=>rect(b.x,b.y,40,16,b.c));rect(s.p,390,70,10,'#ccc');rect(s.bx-5,s.by-5,10,10,'#fff')}
+ if(state!=='play'){rect(20,150,320,130,'#000c');text(state==='over'?(game===2&&!s.bricks.length?'Gagné !':'Perdu !'):names[game],190,28);text('Touche ici ou Espace',228,16);text('Record : '+best(game),258,16)}
+}
+function loop(t){
+ const dt=Math.min(t-last,100);last=t;
+ if(state==='load'){load+=dt/12;if(load>=100)state='ready'}
+ else if(state==='play'){acc+=dt;const every=game===1?Math.max(70,140-score*3):1000/60;while(acc>=every&&state==='play'){step();acc-=every}}
+ info.textContent='Score : '+score+' | Record : '+best(game);draw();requestAnimationFrame(loop);
+}
+function start(){if(state==='ready'||state==='over'){score=0;acc=0;reset();state='play'}}
+function key(k){
+ if(game===0&&state==='play'){if(k==='ArrowLeft')s.lane=Math.max(0,s.lane-1);if(k==='ArrowRight')s.lane=Math.min(2,s.lane+1)}
+ if(game===1){const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[k];if(d&&(d[0]!==-s.d[0]||d[1]!==-s.d[1]))s.next=d}
+ if(game===2){if(k==='ArrowLeft')s.p=Math.max(0,s.p-40);if(k==='ArrowRight')s.p=Math.min(290,s.p+40)}
+}
+addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();start()}else if(e.key.startsWith('Arrow')){e.preventDefault();key(e.key)}});
+document.querySelectorAll('#pad button').forEach(b=>b.onclick=()=>{start();key(b.dataset.k)});
+c.onpointerdown=start;
+c.onpointermove=e=>{if(game===2){const r=c.getBoundingClientRect();s.p=Math.max(0,Math.min(290,(e.clientX-r.left)*W/r.width-35))}};
+pick(0);requestAnimationFrame(loop);
+</script>
+</body>
+</html>
